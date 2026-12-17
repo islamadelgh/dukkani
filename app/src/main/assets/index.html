@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دكاني: المخزون والمبيعات</title>
+<meta name="claude:search" content="تطبيق عربي للمحل الصغير لإدارة المنتجات والمخزون ونقطة البيع وديون العملاء والمصروفات والأرباح. واجهة هاتف بتبويبات سفلية، تشبه برامج الكاشير.">
+<style>
+:root{--bg:#f4f6f5;--c:#fff;--t:#16211d;--m:#66756f;--a:#0f766e;--l:#dde4e1;--r:#b42318}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--c:#1a2320;--t:#e8efec;--m:#97a7a1;--a:#2dd4bf;--l:#2c3935;--r:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif;padding:0 0 80px}
+header{padding:14px 16px;font-weight:700;font-size:20px;color:var(--a)}main{padding:0 12px;max-width:640px;margin:auto}
+.card{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.m{color:var(--m);font-size:13px}.low{color:var(--r)}
+input,select,textarea{width:100%;padding:10px;margin:4px 0;border:1px solid var(--l);border-radius:8px;background:var(--bg);color:var(--t);font:inherit}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--a);color:var(--c);font:inherit;font-weight:600}
+button.s{background:none;border:1px solid var(--l);color:var(--t);padding:6px 12px}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--c);border-top:1px solid var(--l)}
+nav button{flex:1;background:none;color:var(--m);padding:16px 0;font-size:14px;border-radius:0}nav button.on{color:var(--a)}
+h3{margin:12px 4px 8px}#msg{position:fixed;bottom:70px;inset-inline:16px;background:var(--t);color:var(--bg);padding:10px;border-radius:8px;display:none;text-align:center}
+</style>
+</head>
+<body>
+<header>دكاني</header><main id="v"></main><div id="msg"></div><nav id="n"></nav>
+<script>
+const K='dukkani';let D={p:[],s:[],e:[],pay:[]},cart={},tab='sale',q='',edit=null,delArm=null;
+try{D=JSON.parse(localStorage.getItem(K))||D}catch(e){}
+const $=i=>document.getElementById(i),h=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f=n=>(Math.round(n*100)/100).toLocaleString('en'),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const val=i=>$(i).value.trim(),num=i=>Math.max(0,+val(i)||0);
+function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('تعذّر الحفظ على هذا الجهاز')}}
+function toast(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(m.t);m.t=setTimeout(()=>m.style.display='none',2500)}
+const tabs={sale:'بيع',stock:'المخزون',debt:'الديون',exp:'المصروفات',rep:'التقارير'};
+function go(t){tab=t;q='';edit=null;draw()}
+function match(p){return !q||p.name.includes(q)||p.code===q}
+function saleList(){return D.p.filter(match).map(p=>`<div class="card row"><div>${h(p.name)}<div class="m ${p.qty<=p.min?'low':''}">${f(p.price)} · المتاح ${f(p.qty)}</div></div><button onclick="add('${p.id}',1)">+ أضف</button></div>`).join('')||'<p class="m">لا توجد منتجات. أضفها من تبويب المخزون.</p>'}
+function stockList(){return D.p.filter(match).map(p=>`<div class="card row"><div>${h(p.name)}<div class="m ${p.qty<=p.min?'low':''}">الكمية ${f(p.qty)} · شراء ${f(p.cost)} · بيع ${f(p.price)}${p.qty<=p.min?' · مخزون منخفض':''}</div></div><button class="s" onclick="edit='${p.id}';draw();scrollTo(0,0)">تعديل</button></div>`).join('')}
+function search(v){q=v.trim();$('list').innerHTML=tab==='sale'?saleList():stockList()}
+function searchBox(){return `<input id="q" placeholder="ابحث بالاسم أو الباركود" value="${h(q)}" oninput="search(this.value)">${'BarcodeDetector'in window?'<label class="m">📷 مسح باركود بالكاميرا<input type="file" accept="image/*" capture="environment" onchange="scan(this)"></label>':''}`}
+async function scan(i){try{const r=await new BarcodeDetector().detect(await createImageBitmap(i.files[0]));if(!r.length)return toast('لم يُقرأ الباركود');const c=r[0].rawValue,p=D.p.find(x=>x.code===c);if(tab==='sale'&&p)add(p.id,1);else if(tab==='stock'&&$('code'))$('code').value=c;else{q=c;draw()}}catch(e){toast('المسح غير مدعوم هنا')}}
+function add(id,d){const p=D.p.find(x=>x.id===id),n=(cart[id]||0)+d;if(n>p.qty)return toast('الكمية غير كافية');n>0?cart[id]=n:delete cart[id];const c=$('cust')?.value,d2=$('disc')?.value,cr=$('credit')?.checked;draw();if($('cust')){$('cust').value=c||'';$('disc').value=d2||'';$('credit').checked=cr}}
+function total(){return Object.entries(cart).reduce((s,[i,n])=>s+D.p.find(p=>p.id===i).price*n,0)}
+function sell(){const disc=Math.min(num('disc'),total()),c=val('cust'),cr=$('credit').checked;if(cr&&!c)return toast('اكتب اسم العميل للبيع الآجل');
+const items=Object.entries(cart).map(([i,n])=>{const p=D.p.find(x=>x.id===i);p.qty-=n;return{id:i,name:p.name,n,price:p.price,cost:p.cost}});
+D.s.push({id:uid(),d:Date.now(),items,disc,total:total()-disc,cust:c,cr});cart={};save();draw();toast('تم تسجيل البيع')}
+function saveP(){const name=val('name');if(!name)return toast('اكتب اسم المنتج');const o={name,code:val('code'),cost:num('cost'),price:num('price'),qty:num('qty'),min:num('min')};
+edit?Object.assign(D.p.find(p=>p.id===edit),o):D.p.push({id:uid(),...o});edit=null;save();draw();toast('تم الحفظ')}
+function twice(k){if(delArm===k){delArm=null;return true}delArm=k;toast('اضغط مرة أخرى للتأكيد');return false}
+function delP(){if(!twice(edit))return;D.p=D.p.filter(p=>p.id!==edit);delete cart[edit];edit=null;save();draw()}
+function undo(id){if(!twice(id))return;const s=D.s.find(x=>x.id===id);s.items.forEach(i=>{const p=D.p.find(x=>x.id===i.id);if(p)p.qty+=i.n});D.s=D.s.filter(x=>x!==s);save();draw();toast('تم إرجاع الفاتورة')}
+function debts(){const m={};D.s.filter(s=>s.cr).forEach(s=>m[s.cust]=(m[s.cust]||0)+s.total);D.pay.forEach(p=>m[p.cust]=(m[p.cust]||0)-p.a);return Object.entries(m).filter(x=>x[1]>0.001)}
+function payD(i){const [cust,due]=debts()[i],a=Math.min(num('pay'+i),due);if(!a)return toast('اكتب المبلغ');D.pay.push({cust,a,d:Date.now()});save();draw()}
+function addE(){const n=val('en'),a=num('ea');if(!n||!a)return toast('اكتب البند والمبلغ');D.e.push({id:uid(),n,a,d:Date.now()});save();draw()}
+function stat(from){const s=D.s.filter(x=>x.d>=from),sales=s.reduce((a,x)=>a+x.total,0),cost=s.reduce((a,x)=>a+x.items.reduce((b,i)=>b+i.cost*i.n,0),0),ex=D.e.filter(x=>x.d>=from).reduce((a,x)=>a+x.a,0);return `<div class="row"><span>المبيعات</span><b>${f(sales)}</b></div><div class="row"><span>المصروفات</span><b>${f(ex)}</b></div><div class="row"><span>صافي الربح</span><b class="${sales-cost-ex<0?'low':''}">${f(sales-cost-ex)}</b></div>`}
+function copy(){const t=JSON.stringify(D);$('bk').value=t;navigator.clipboard.writeText(t).then(()=>toast('نُسخت النسخة الاحتياطية'),()=>{$('bk').select();toast('انسخ النص يدوياً')})}
+function restore(){try{const o=JSON.parse(val('bk'));if(![o.p,o.s,o.e,o.pay].every(Array.isArray))throw 0;if(!twice('restore'))return;D=o;cart={};save();draw();toast('تمت الاستعادة')}catch(e){toast('النص غير صالح')}}
+function draw(){let x='';
+if(tab==='sale'){const c=Object.entries(cart);x=searchBox()+(c.length?`<div class="card">${c.map(([i,n])=>{const p=D.p.find(v=>v.id===i);return `<div class="row"><span>${h(p.name)}</span><span><button class="s" onclick="add('${i}',-1)">−</button> ${n} <button class="s" onclick="add('${i}',1)">+</button></span></div>`}).join('')}<h3>الإجمالي: ${f(total())}</h3><input id="disc" type="number" inputmode="decimal" placeholder="خصم (مبلغ)"><input id="cust" placeholder="اسم العميل"><label><input type="checkbox" id="credit" style="width:auto"> بيع آجل (دين)</label><br><button onclick="sell()">إتمام البيع</button></div>`:'')+`<div id="list">${saleList()}</div>`}
+if(tab==='stock'){const p=D.p.find(v=>v.id===edit)||{};const i=(id,l,v,t)=>`<input id="${id}" placeholder="${l}" aria-label="${l}" value="${h(v??'')}" ${t?'type="number" inputmode="decimal"':''}>`;
+x=`<div class="card"><b>${edit?'تعديل منتج':'منتج جديد'}</b>${i('name','اسم المنتج',p.name)}${i('code','الباركود (اختياري)',p.code)}${i('cost','سعر الشراء',p.cost,1)}${i('price','سعر البيع',p.price,1)}${i('qty','الكمية',p.qty,1)}${i('min','حد التنبيه',p.min,1)}<button onclick="saveP()">حفظ</button> ${edit?'<button class="s" onclick="delP()">حذف</button>':''}</div>`+searchBox()+`<div id="list">${stockList()}</div>`}
+if(tab==='debt')x=debts().map(([c,a],i)=>`<div class="card"><div class="row"><b>${h(c)}</b><b class="low">${f(a)}</b></div><div class="row"><input id="pay${i}" type="number" inputmode="decimal" placeholder="مبلغ السداد"><button onclick="payD(${i})">سداد</button></div></div>`).join('')||'<p class="m">لا توجد ديون.</p>';
+if(tab==='exp')x=`<div class="card"><input id="en" placeholder="البند (إيجار، كهرباء...)"><input id="ea" type="number" inputmode="decimal" placeholder="المبلغ"><button onclick="addE()">إضافة</button></div>`+D.e.slice().reverse().map(e=>`<div class="card row"><span>${h(e.n)}<div class="m">${new Date(e.d).toLocaleDateString('ar-EG')}</div></span><b>${f(e.a)}</b></div>`).join('');
+if(tab==='rep'){const n=new Date();x=`<h3>اليوم</h3><div class="card">${stat(new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime())}</div><h3>هذا الشهر</h3><div class="card">${stat(new Date(n.getFullYear(),n.getMonth(),1).getTime())}</div><h3>آخر الفواتير</h3>${D.s.slice(-15).reverse().map(s=>`<div class="card row"><div>${f(s.total)}${s.cr?' (آجل)':''}<div class="m">${s.items.map(i=>h(i.name)+' ×'+i.n).join('، ')}<br>${new Date(s.d).toLocaleString('ar-EG')}</div></div><button class="s" onclick="undo('${s.id}')">مرتجع</button></div>`).join('')}<h3>النسخ الاحتياطي</h3><div class="card"><textarea id="bk" rows="3" placeholder="الصق هنا نسخة لاستعادتها"></textarea><button onclick="copy()">نسخ البيانات</button> <button class="s" onclick="restore()">استعادة</button></div>`}
+$('v').innerHTML=x;$('n').innerHTML=Object.entries(tabs).map(([k,l])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${l}</button>`).join('')}
+draw();
+</script>
+</body>
+</html>
